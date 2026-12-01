@@ -117,17 +117,20 @@ export class DoctolibProvider {
 					(h) => response.headers.has(h),
 				);
 				const headersHint = notable.map((h) => `${h}=${response.headers.get(h)}`).join(" ");
-				let bodyPreview = "";
+				let bodyInfo = "";
 				try {
-					const text = (await response.text()).slice(0, 400);
-					bodyPreview = text.trim().replace(/\s+/g, " ").slice(0, 220);
+					const text = (await response.text()).slice(0, 3000);
+					const markers = ["turnstile", "cf_chl", "_cf_chl", "challenge", "cf-mitigated", "clearance"]
+						.filter((m) => text.toLowerCase().includes(m))
+						.join(",");
+					bodyInfo = `b64=${Buffer.from(text.slice(0, 2000)).toString("base64")} markers={${markers}}`;
 				} catch {
-					/* ignore body read errors */
+					bodyInfo = "(body unreadable)";
 				}
 				return {
 					ok: false,
 					slots: [],
-					error: `Doctolib returned ${response.status} ${response.statusText} | ${headersHint} | body: ${bodyPreview || "(empty)"}`,
+					error: `Doctolib returned ${response.status} ${response.statusText} | ${headersHint} | ${bodyInfo}`,
 				};
 			}
 
