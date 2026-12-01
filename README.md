@@ -54,7 +54,7 @@ Because the config may contain your real provider details, the default
 | `agendaId` | (optional) Agenda id(s), comma-separated. Needed for some practices |
 | `telehealth` | (optional) `true` to request video (telehealth) slots |
 | `profileSlug` | (optional) Profile slug on doctolib.fr |
-| `lookaheadDays` | (optional) Lookahead window in days (default `7`) |
+| `lookaheadDays` | (optional) Lookahead window in days (default `7`). Windows >15 days are fetched in 15-day pages |
 
 ### Notifiers
 

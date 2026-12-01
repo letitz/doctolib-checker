@@ -61,23 +61,33 @@ async function dispatch(event: SlotEvent, notifier: NotifierConfig): Promise<voi
 			break;
 		}
 		case "ntfy": {
+			// Availability counts as slots within the window OR a next_slot just beyond it.
+			const hasAvailability = event.slots.length > 0 || Boolean(event.nextSlot);
 			// ntfy topics are public; only push to avoid noise and limit exposure.
-			// By default notify only when actual slots are found.
-			if (notifier.notifyOnlyOnSlots && event.slots.length === 0) return;
-			const payload =
-				event.slots.length === 0
-					? `${event.providerName}: no slots`
-					: `${event.providerName}: ${event.slots.length} slot(s) available!\n` +
-						event.slots
-							.slice(0, 5)
-							.map((s) => new Date(s.startDate).toLocaleString())
-							.join("\n");
+			if (notifier.notifyOnlyOnSlots && !hasAvailability) return;
+
+			let payload: string;
+			if (event.slots.length > 0) {
+				payload =
+					`${event.providerName}: ${event.slots.length} slot(s) available!\n` +
+					event.slots
+						.slice(0, 5)
+						.map((s) => new Date(s.startDate).toLocaleString())
+						.join("\n");
+			} else if (event.nextSlot) {
+				payload =
+					`${event.providerName}: next slot available just beyond the window\n` +
+					`first slot: ${new Date(event.nextSlot).toLocaleString()}`;
+			} else {
+				payload = `${event.providerName}: no slots`;
+			}
+
 			await fetch(`https://ntfy.sh/${encodeURIComponent(notifier.topic)}`, {
 				method: "POST",
 				headers: {
 					"content-type": "text/plain",
 					"title": "doctolib-checker",
-					priority: event.slots.length > 0 ? "high" : "default",
+					priority: hasAvailability ? "high" : "default",
 				},
 				body: payload,
 			});

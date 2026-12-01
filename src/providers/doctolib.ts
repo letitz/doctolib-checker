@@ -42,6 +42,8 @@ export interface DoctolibResult {
 const BOOKING_BASE = "https://www.doctolib.fr";
 const DEFAULT_USER_AGENT =
 	"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+/** Doctolib caps the availabilities window at 15 days per request. */
+const MAX_PAGE_LIMIT = 15;
 
 /** Doctolib practice ids look like "practice-804808"; the API wants the bare number. */
 export function practiceIdToNumber(id: string): string {
@@ -83,69 +85,80 @@ export class DoctolibProvider {
 		return `${BOOKING_BASE}/booking`;
 	}
 
-	private buildUrl(startDate: Date): string {
-		const endDate = new Date(startDate);
-		endDate.setDate(endDate.getDate() + this.lookaheadDays);
+	/** Build the availability URL for one window starting at `startDate` (exported for tests). */
+	buildAvailabilityUrl(startDate: Date): string {
+		return this.buildPageUrl(startDate, Math.min(this.lookaheadDays, MAX_PAGE_LIMIT));
+	}
 
+	private buildPageUrl(startDate: Date, limit: number): string {
 		const params = new URLSearchParams({
 			start_date: startDate.toISOString().split("T")[0],
 			visit_motive_ids: String(this.config.motiveId ?? ""),
 			agenda_ids: String(this.config.agendaId ?? ""),
 			insurance_sector: "public",
 			practice_ids: practiceIdToNumber(this.config.practiceId),
-			limit: String(this.lookaheadDays),
+			limit: String(limit),
 		});
 		if (this.config.telehealth) params.set("telehealth", "true");
 		return `${BOOKING_BASE}/availabilities.json?${params.toString()}`;
 	}
 
-	/** Build the availability URL for a given start date (exported for tests). */
-	buildAvailabilityUrl(startDate: Date): string {
-		return this.buildUrl(startDate);
+	async check(signal?: AbortSignal): Promise<DoctolibResult> {
+		const requestHeaders = {
+			"user-agent": this.userAgent,
+			accept: "application/json, text/plain, */*",
+			referer: this.referer,
+		};
+
+		const allSlots: DoctolibSlot[] = [];
+		let total = 0;
+		let nextSlot: string | undefined;
+		let error: string | undefined;
+		let startDate = new Date();
+		const horizonEnd = new Date(startDate);
+		horizonEnd.setDate(horizonEnd.getDate() + this.lookaheadDays);
+
+		try {
+			// Page across 15-day windows until we cover the full lookahead horizon.
+			while (!signal?.aborted && startDate <= horizonEnd) {
+				// The API rejects limit=1, so never request a single-day window.
+				const limit = Math.max(2, Math.min(MAX_PAGE_LIMIT, this.remainingDays(startDate, horizonEnd)));
+				const response = await fetch(this.buildPageUrl(startDate, limit), { headers: requestHeaders, signal });
+
+				if (!response.ok) {
+					error = `Doctolib returned ${response.status} ${response.statusText}`;
+					break;
+				}
+
+				const data = (await response.json()) as AvailabilityResponse;
+				allSlots.push(...parseAvailabilities(data));
+				total += data.total ?? 0;
+				if (data.next_slot) nextSlot = data.next_slot;
+
+				// Advance past the last returned day, or stop when an empty page ends the horizon.
+				const days = data.availabilities ?? [];
+				if (days.length > 0) {
+					const last = days[days.length - 1].date;
+					if (!last) break;
+					const next = new Date(last);
+					next.setDate(next.getDate() + 1);
+					startDate = next;
+				} else {
+					break;
+				}
+			}
+		} catch (e) {
+			const aborted = signal?.aborted;
+			error = aborted ? "Check cancelled" : e instanceof Error ? e.message : String(e);
+		}
+
+		if (error) {
+			return { ok: false, slots: [], error };
+		}
+		return { ok: true, slots: allSlots, total, nextSlot };
 	}
 
-	async check(signal?: AbortSignal): Promise<DoctolibResult> {
-		const url = this.buildUrl(new Date());
-		try {
-			const response = await fetch(url, {
-				headers: {
-					"user-agent": this.userAgent,
-					accept: "application/json, text/plain, */*",
-					referer: this.referer,
-				},
-				signal,
-			});
-
-			if (!response.ok) {
-				return {
-					ok: false,
-					slots: [],
-					error: `Doctolib returned ${response.status} ${response.statusText}`,
-				};
-			}
-
-			const data = (await response.json()) as AvailabilityResponse;
-			const slots = parseAvailabilities(data);
-
-			return {
-				ok: true,
-				slots,
-				reason: data.reason,
-				message: data.message,
-				total: data.total,
-				nextSlot: data.next_slot,
-			};
-		} catch (error) {
-			const aborted = signal?.aborted;
-			return {
-				ok: false,
-				slots: [],
-				error: aborted
-					? "Check cancelled"
-					: error instanceof Error
-						? error.message
-						: String(error),
-			};
-		}
+	private remainingDays(from: Date, until: Date): number {
+		return Math.max(1, Math.ceil((until.getTime() - from.getTime()) / 86_400_000));
 	}
 }

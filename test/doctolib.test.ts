@@ -72,6 +72,18 @@ test("buildAvailabilityUrl includes practice id and motive id", () => {
 	assert.ok(url.includes("start_date=2026-12-01"));
 });
 
+test("buildAvailabilityUrl caps limit at 15 for a long lookahead", () => {
+	const config: DoctolibProviderConfig = {
+		type: "doctolib",
+		name: "X",
+		practiceId: "practice-804808",
+		lookaheadDays: 90,
+	};
+	const provider = new DoctolibProvider(config);
+	const url = provider.buildAvailabilityUrl(new Date("2026-12-01T00:00:00Z"));
+	assert.ok(url.includes("limit=15"), `expected limit=15, got ${url}`);
+});
+
 test("check surfaces next_slot from the API", async () => {
 	const config: DoctolibProviderConfig = {
 		type: "doctolib",
