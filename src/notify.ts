@@ -60,6 +60,29 @@ async function dispatch(event: SlotEvent, notifier: NotifierConfig): Promise<voi
 			await fs.promises.appendFile(notifier.path, `${JSON.stringify(event)}\n`, "utf-8");
 			break;
 		}
+		case "ntfy": {
+			// ntfy topics are public; only push to avoid noise and limit exposure.
+			// By default notify only when actual slots are found.
+			if (notifier.notifyOnlyOnSlots && event.slots.length === 0) return;
+			const payload =
+				event.slots.length === 0
+					? `${event.providerName}: no slots`
+					: `${event.providerName}: ${event.slots.length} slot(s) available!\n` +
+						event.slots
+							.slice(0, 5)
+							.map((s) => new Date(s.startDate).toLocaleString())
+							.join("\n");
+			await fetch(`https://ntfy.sh/${encodeURIComponent(notifier.topic)}`, {
+				method: "POST",
+				headers: {
+					"content-type": "text/plain",
+					"title": "doctolib-checker",
+					priority: event.slots.length > 0 ? "high" : "default",
+				},
+				body: payload,
+			});
+			break;
+		}
 	}
 }
 

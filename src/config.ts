@@ -38,7 +38,19 @@ export interface NotifierConfigConsole {
 	type: "console";
 }
 
-export type NotifierConfig = NotifierConfigWebhook | NotifierConfigFile | NotifierConfigConsole;
+export interface NotifierConfigNtfy {
+	type: "ntfy";
+	/** ntfy topic name, e.g. "doctolib-amber-heron-tidal-clover". */
+	topic: string;
+	/** Only notify when slots are found (default true). */
+	notifyOnlyOnSlots?: boolean;
+}
+
+export type NotifierConfig =
+	| NotifierConfigWebhook
+	| NotifierConfigFile
+	| NotifierConfigConsole
+	| NotifierConfigNtfy;
 
 export interface Config {
 	providers: ProviderConfig[];
@@ -81,6 +93,9 @@ function normalizeNotifier(item: Record<string, unknown>): NotifierConfig {
 	}
 	if (type === "file" && typeof item.path === "string") {
 		return { type: "file", path: item.path };
+	}
+	if (type === "ntfy" && typeof item.topic === "string" && item.topic.trim() !== "") {
+		return { type: "ntfy", topic: item.topic.trim(), notifyOnlyOnSlots: item.notifyOnlyOnSlots !== false };
 	}
 	return { type: "console" };
 }
