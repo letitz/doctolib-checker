@@ -51,14 +51,25 @@ Because the config may contain your real provider details, the default
 | `name` | Display name for the provider |
 | `practiceId` | Doctolib practice id, e.g. `practice-51554` |
 | `motiveId` | (optional) Visit motive id to filter slots |
+| `agendaId` | (optional) Agenda id(s), comma-separated. Needed for some practices |
+| `telehealth` | (optional) `true` to request video (telehealth) slots |
 | `profileSlug` | (optional) Profile slug on doctolib.fr |
 | `lookaheadDays` | (optional) Lookahead window in days (default `7`) |
 
 ### Notifiers
 
 - **console** (default) — logs a formatted summary.
+- **ntfy** — pushes a notification to a public ntfy topic (defaults to notifying
+  **only when slots are found**; set `notifyOnlyOnSlots: false` to push every
+  check). `topic` is the ntfy topic name.
 - **webhook** — `POST` a `SlotEvent` JSON payload to `url`.
 - **file** — appends JSON lines to `path`.
+
+Example notifier:
+
+```json
+{ "type": "ntfy", "topic": "doctolib-amber-heron-tidal-clover" }
+```
 
 ## Scheduling
 
@@ -71,20 +82,19 @@ Example cron entry (every 5 minutes):
 
 > **Note:** Doctolib has no public appointment API; this polls their public
 > booking JSON endpoint with a browser user-agent. Use it responsibly and at a
-> low cadence (the 5-minute default is fine). Respect Doctolib's terms of
-> service.
+> low cadence (e.g. every 5 minutes). Respect Doctolib's terms of service.
 
 ## Project layout
 
 ```
 src/
   index.ts               CLI entry
-  config.ts              Config loading (file + env/secrets)
+  config.ts              Config loading (JSON file)
   checker.ts             Single-pass check orchestration
-  notify.ts              Console / webhook / file notifiers
+  notify.ts              Console / ntfy / webhook / file notifiers
   providers/doctolib.ts  Doctolib provider (stateless fetch)
 test/
-  config.test.ts         Config + env-override tests
+  config.test.ts         Config loading tests
   doctolib.test.ts       Provider parsing tests
 ```
 
