@@ -3,9 +3,10 @@
 Periodically poll [Doctolib](https://www.doctolib.fr) for open appointment slots
 and notify when availability appears.
 
-Designed to be driven by a scheduler (GitHub Actions cron by default): each
-invocation runs a **single check pass** and exits. Provider details are supplied
-via secrets / environment variables, so nothing provider-specific lives in the repo.
+Each invocation runs a **single check pass** and exits, so it can be driven by
+any scheduler (cron, systemd timer, etc.). Provider details live in a local
+JSON config that stays **out of the repository**; a sample config with a harmless
+placeholder provider is committed.
 
 ## Requirements
 
@@ -21,51 +22,52 @@ make install
 make all          # typecheck + lint + test
 ```
 
-Run a single check against the live provider (via secrets/env):
+Run a single check against the provider from `doctolib-checker.json`:
 
 ```bash
-export DOCTOLIB_PRACTICE_ID=practice-804808
-export DOCTOLIB_MOTIVE_ID=16044984
 node --experimental-strip-types ./src/index.ts
+```
+
+With a specific config file:
+
+```bash
+node --experimental-strip-types ./src/index.ts --config doctolib-checker.sample.json
 ```
 
 ## Configuration
 
-Provider and notification settings come from environment variables (typically
-GitHub secrets) and override anything in `doctolib-checker.json`.
+Providers and notifiers are read from a JSON config file. By default it loads
+`./doctolib-checker.json` (override with `--config`).
 
-| Variable | Required | Description |
-|---|---|---|
-| `DOCTOLIB_PRACTICE_ID` | **yes** | Doctolib practice id, e.g. `practice-804808` |
-| `DOCTOLIB_MOTIVE_ID` | no | Visit motive id to filter slots |
-| `DOCTOLIB_NAME` | no | Display name for the provider |
-| `DOCTOLIB_PROFILE_SLUG` | no | Profile slug, e.g. `joyeuse/eva-charpentier` |
-| `DOCTOLIB_LOOKAHEAD_DAYS` | no | Lookahead window in days (default `7`) |
-| `DOCTOLIB_WEBHOOK_URL` | no | When set, POST slot events here (overrides console notifier) |
+Because the config may contain your real provider details, the default
+`doctolib-checker.json` is **gitignored** — it will never be committed. Use
+`doctolib-checker.sample.json` (committed) as a copyable template.
 
-When `DOCTOLIB_PRACTICE_ID` is set, it **overrides** the committed `providers`
-array in `doctolib-checker.json`.
+### Provider fields
+
+| Field | Description |
+|---|---|
+| `type` | `"doctolib"` |
+| `name` | Display name for the provider |
+| `practiceId` | Doctolib practice id, e.g. `practice-51554` |
+| `motiveId` | (optional) Visit motive id to filter slots |
+| `profileSlug` | (optional) Profile slug on doctolib.fr |
+| `lookaheadDays` | (optional) Lookahead window in days (default `7`) |
 
 ### Notifiers
 
 - **console** (default) — logs a formatted summary.
-- **webhook** — `POST` a `SlotEvent` JSON payload to the URL. Set
-  `DOCTOLIB_WEBHOOK_URL` to activate.
-- **file** — appends JSON lines to a path (configured in
-  `doctolib-checker.json` only).
+- **webhook** — `POST` a `SlotEvent` JSON payload to `url`.
+- **file** — appends JSON lines to `path`.
 
-`$VAR` / `${VAR}` in `doctolib-checker.json` `url`/`path` values are expanded from
-the environment.
+## Scheduling
 
-## GitHub Actions
+Each run is a single pass, so a scheduler drives the cadence.
+Example cron entry (every 5 minutes):
 
-`.github/workflows/check.yml` schedules a run every 5 minutes (`*/5 * * * *`).
-Provider details are passed as secrets (`DOCTOLIB_PRACTICE_ID`,
-`DOCTOLIB_MOTIVE_ID`, `DOCTOLIB_NAME`, `DOCTOLIB_PROFILE_SLUG`). Set
-`DOCTOLIB_WEBHOOK_URL` as a secret to enable notifications.
-
-Trigger the workflow manually via the **Run workflow** button
-(`workflow_dispatch`) to test without waiting for the schedule.
+```cron
+*/5 * * * *  cd /path/to/doctolib-checker && node --experimental-strip-types ./src/index.ts >> doctolib-checker.log 2>&1
+```
 
 > **Note:** Doctolib has no public appointment API; this polls their public
 > booking JSON endpoint with a browser user-agent. Use it responsibly and at a

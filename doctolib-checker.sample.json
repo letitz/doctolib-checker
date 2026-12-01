@@ -1,0 +1,15 @@
+{
+  "providers": [
+    {
+      "type": "doctolib",
+      "name": "Philippe Chambraud - Médecin généraliste Paris",
+      "practiceId": "practice-51554",
+      "motiveId": 2657,
+      "profileSlug": "medecin-generaliste/paris/philippe-chambraud",
+      "lookaheadDays": 7
+    }
+  ],
+  "notifiers": [
+    { "type": "console" }
+  ]
+}

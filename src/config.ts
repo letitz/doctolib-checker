@@ -71,40 +71,14 @@ function normalizeProviderList(raw: unknown): ProviderConfig[] {
 function normalizeNotifier(item: Record<string, unknown>): NotifierConfig {
 	const type = item.type;
 	if (type === "webhook" && typeof item.url === "string") {
-		return { type: "webhook", url: expandEnv(item.url) };
+		return { type: "webhook", url: item.url };
 	}
 	if (type === "file" && typeof item.path === "string") {
-		return { type: "file", path: expandEnv(item.path) };
+		return { type: "file", path: item.path };
 	}
 	return { type: "console" };
 }
 
-function expandEnv(value: string): string {
-	return value.replace(/\$(\w+)|\$\{(\w+)\}/g, (match, a, b) => process.env[a ?? b] ?? match);
-}
-
-/**
- * Load the single provider from environment variables / GitHub secrets.
- * Used instead of the committed providers array when a secret is present,
- * so provider details never have to live in the repo.
- */
-function providerFromEnv(): ProviderConfig | undefined {
-	const practiceId = process.env.DOCTOLIB_PRACTICE_ID;
-	if (!practiceId) return undefined;
-
-	const motiveId = process.env.DOCTOLIB_MOTIVE_ID;
-	return {
-		type: "doctolib",
-		name: process.env.DOCTOLIB_NAME ?? practiceId,
-		practiceId,
-		motiveId: motiveId === undefined ? undefined : Number.isFinite(Number(motiveId)) ? Number(motiveId) : motiveId,
-		profileSlug: process.env.DOCTOLIB_PROFILE_SLUG ?? undefined,
-		lookaheadDays: process.env.DOCTOLIB_LOOKAHEAD_DAYS
-			? Number(process.env.DOCTOLIB_LOOKAHEAD_DAYS)
-			: undefined,
-		userAgent: process.env.DOCTOLIB_USER_AGENT ?? undefined,
-	};
-}
 
 export function loadConfig(configPath?: string): Config {
 	const filePath = configPath ?? path.join(process.cwd(), "doctolib-checker.json");
@@ -116,27 +90,14 @@ export function loadConfig(configPath?: string): Config {
 	}
 	if (!isRecord(raw)) throw new Error(`Config at ${filePath} must be a JSON object.`);
 
-	// Provider from secrets/env wins; fall back to the committed providers array.
-	let providers = normalizeProviderList(raw.providers);
-	const envProvider = providerFromEnv();
-	if (envProvider) {
-		providers = [envProvider];
-	}
-
+	const providers = normalizeProviderList(raw.providers);
 	if (providers.length === 0) {
-		throw new Error(
-			"No providers configured. Set DOCTOLIB_PRACTICE_ID (as a secret) or add a provider to doctolib-checker.json.",
-		);
+		throw new Error("No providers configured. Add at least one provider to doctolib-checker.json.");
 	}
 
-	let notifiers: NotifierConfig[] = Array.isArray(raw.notifiers)
+	const notifiers: NotifierConfig[] = Array.isArray(raw.notifiers)
 		? raw.notifiers.filter(isRecord).map(normalizeNotifier)
 		: [{ type: "console" }];
-
-	// A webhook URL from a secret overrides the committed notifier list.
-	if (process.env.DOCTOLIB_WEBHOOK_URL) {
-		notifiers = [{ type: "webhook", url: process.env.DOCTOLIB_WEBHOOK_URL }];
-	}
 
 	return { providers, notifiers };
 }

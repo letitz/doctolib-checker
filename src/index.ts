@@ -4,7 +4,6 @@ import { checkOnce } from "./checker.ts";
 
 interface CliArgs {
 	config?: string;
-	once?: boolean;
 	check?: boolean;
 	help?: boolean;
 }
@@ -16,9 +15,6 @@ function parseArgs(argv: string[]): CliArgs {
 			case "--config":
 			case "-c":
 				args.config = argv[++i];
-				break;
-			case "--once":
-				args.once = true;
 				break;
 			case "--check":
 				args.check = true;
@@ -37,18 +33,10 @@ function usage(): void {
 
 Options:
   -c, --config <path>   Path to JSON config (default: ./doctolib-checker.json)
-      --check           Validate config / credentials, run a single pass, then exit
+      --check           Validate config, run a single pass, then exit
   -h, --help            Show this help
 
-Environment (secrets):
-  DOCTOLIB_PRACTICE_ID     Doctolib practice id, e.g. practice-804808 (required)
-  DOCTOLIB_MOTIVE_ID       Visit motive id to filter slots
-  DOCTOLIB_NAME            Display name for the provider
-  DOCTOLIB_PROFILE_SLUG    Profile slug, e.g. joyeuse/eva-charpentier
-  DOCTOLIB_LOOKAHEAD_DAYS  Lookahead window in days (default 7)
-  $VAR                       Expanded in notifier url/path config values
-
-When DOCTOLIB_PRACTICE_ID is set, it overrides the committed providers list.
+Providers and notifiers are configured in the JSON config file.
 `);
 }
 
