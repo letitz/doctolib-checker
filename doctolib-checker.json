@@ -1,0 +1,6 @@
+{
+  "providers": [],
+  "notifiers": [
+    { "type": "console" }
+  ]
+}

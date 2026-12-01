@@ -1,0 +1,57 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+	parseAvailabilities,
+	practiceIdToNumber,
+	DoctolibProvider,
+	type AvailabilityResponse,
+} from "../src/providers/doctolib.ts";
+import type { DoctolibProviderConfig } from "../src/config.ts";
+
+test("practiceIdToNumber strips practice- prefix", () => {
+	assert.equal(practiceIdToNumber("practice-804808"), "804808");
+	assert.equal(practiceIdToNumber("804808"), "804808");
+});
+
+test("parseAvailabilities flattens slot structs", () => {
+	const data: AvailabilityResponse = {
+		availabilities: [
+			{
+				date: "2026-01-20",
+				slots: [
+					{ start_date: "2026-01-20T09:00:00.000+01:00", end_date: "2026-01-20T09:30:00.000+01:00" },
+					{ start_date: "2026-01-20T10:00:00.000+01:00" },
+					{ start_date: "" },
+				],
+			},
+			{ date: "2026-01-21", slots: [] },
+		],
+	};
+	const slots = parseAvailabilities(data);
+	assert.equal(slots.length, 2);
+	assert.equal(slots[0].startDate, "2026-01-20T09:00:00.000+01:00");
+	assert.equal(slots[0].endDate, "2026-01-20T09:30:00.000+01:00");
+	assert.equal(slots[1].endDate, undefined);
+});
+
+test("parseAvailabilities handles empty response", () => {
+	const slots = parseAvailabilities({});
+	assert.deepEqual(slots, []);
+});
+
+test("buildAvailabilityUrl includes practice id and motive id", () => {
+	const config: DoctolibProviderConfig = {
+		type: "doctolib",
+		name: "X",
+		practiceId: "practice-804808",
+		motiveId: 16044984,
+		profileSlug: "joyeuse/eva-charpentier",
+		lookaheadDays: 7,
+	};
+	const provider = new DoctolibProvider(config);
+	const url = provider.buildAvailabilityUrl(new Date("2026-12-01T00:00:00Z"));
+	assert.ok(url.includes("/availabilities.json"));
+	assert.ok(url.includes("practice_ids=804808"));
+	assert.ok(url.includes("visit_motive_ids=16044984"));
+	assert.ok(url.includes("start_date=2026-12-01"));
+});

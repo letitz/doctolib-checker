@@ -1,0 +1,24 @@
+{
+  "name": "doctolib-checker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Periodically check for open appointment slots with Doctolib providers",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node --experimental-strip-types ./src/index.ts",
+    "check": "node --experimental-strip-types ./src/index.ts",
+    "test": "node --experimental-strip-types --test ./test/*.test.ts",
+    "lint": "eslint ./src ./test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}
