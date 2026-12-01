@@ -112,10 +112,18 @@ export class DoctolibProvider {
 			});
 
 			if (!response.ok) {
+				// Capture a short preview of the body to diagnose bot-protection / challenges.
+				let bodyPreview = "";
+				try {
+					const text = (await response.text()).slice(0, 300);
+					bodyPreview = text.trim().replace(/\s+/g, " ").slice(0, 200);
+				} catch {
+					/* ignore body read errors */
+				}
 				return {
 					ok: false,
 					slots: [],
-					error: `Doctolib returned ${response.status} ${response.statusText}`,
+					error: `Doctolib returned ${response.status} ${response.statusText}${bodyPreview ? ` — ${bodyPreview}` : ""}`,
 				};
 			}
 
