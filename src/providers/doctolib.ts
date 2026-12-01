@@ -6,10 +6,8 @@ import type { DoctolibProviderConfig } from "../config.ts";
  */
 interface AvailabilityDay {
 	date?: string;
-	slots?: {
-		start_date?: string;
-		end_date?: string;
-	}[];
+	/** Either objects {start_date,end_date} (in-person) or plain ISO datetime strings (telehealth). */
+	slots?: ({ start_date?: string; end_date?: string; [key: string]: unknown } | string)[];
 	[key: string]: unknown;
 }
 
@@ -18,6 +16,8 @@ export interface AvailabilityResponse {
 	total?: number;
 	reason?: string;
 	message?: string;
+	/** First available slot after the requested window, e.g. an ISO datetime. */
+	next_slot?: string;
 	[key: string]: unknown;
 }
 
@@ -35,6 +35,8 @@ export interface DoctolibResult {
 	error?: string;
 	/** Total open slots reported by the API (may differ from parsed list). */
 	total?: number;
+	/** First available slot after the requested window (informational). */
+	nextSlot?: string;
 }
 
 const BOOKING_BASE = "https://www.doctolib.fr";
@@ -51,7 +53,9 @@ export function parseAvailabilities(data: AvailabilityResponse): DoctolibSlot[] 
 	const slots: DoctolibSlot[] = [];
 	for (const day of data.availabilities ?? []) {
 		for (const slot of day.slots ?? []) {
-			if (slot.start_date) {
+			if (typeof slot === "string") {
+				slots.push({ startDate: slot });
+			} else if (slot?.start_date) {
 				slots.push({ startDate: slot.start_date, endDate: slot.end_date });
 			}
 		}
@@ -86,11 +90,12 @@ export class DoctolibProvider {
 		const params = new URLSearchParams({
 			start_date: startDate.toISOString().split("T")[0],
 			visit_motive_ids: String(this.config.motiveId ?? ""),
-			agenda_ids: "",
+			agenda_ids: String(this.config.agendaId ?? ""),
 			insurance_sector: "public",
 			practice_ids: practiceIdToNumber(this.config.practiceId),
 			limit: String(this.lookaheadDays),
 		});
+		if (this.config.telehealth) params.set("telehealth", "true");
 		return `${BOOKING_BASE}/availabilities.json?${params.toString()}`;
 	}
 
@@ -128,6 +133,7 @@ export class DoctolibProvider {
 				reason: data.reason,
 				message: data.message,
 				total: data.total,
+				nextSlot: data.next_slot,
 			};
 		} catch (error) {
 			const aborted = signal?.aborted;

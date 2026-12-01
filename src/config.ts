@@ -8,6 +8,10 @@ export interface DoctolibProviderConfig {
 	practiceId: string;
 	/** Optional visit motive id to filter slots. */
 	motiveId?: string | number;
+	/** Optional agenda id(s), comma-separated. Needed for some practices/telehealth. */
+	agendaId?: string | number;
+	/** Whether to request telehealth (video) slots. */
+	telehealth?: boolean;
 	/** Profile slug on doctolib.fr, e.g. "joyeuse/eva-charpentier". */
 	profileSlug?: string;
 	/** How many days ahead to look for slots (default 7). */
@@ -55,6 +59,8 @@ function normalizeProvider(item: Record<string, unknown>): ProviderConfig {
 		name: typeof item.name === "string" ? item.name : practiceId,
 		practiceId,
 		motiveId: typeof item.motiveId === "string" || typeof item.motiveId === "number" ? item.motiveId : undefined,
+		agendaId: typeof item.agendaId === "string" || typeof item.agendaId === "number" ? item.agendaId : undefined,
+		telehealth: item.telehealth === true ? true : undefined,
 		profileSlug: typeof item.profileSlug === "string" ? item.profileSlug : undefined,
 		lookaheadDays: typeof item.lookaheadDays === "number" ? item.lookaheadDays : undefined,
 		userAgent: typeof item.userAgent === "string" ? item.userAgent : undefined,

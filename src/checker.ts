@@ -4,7 +4,14 @@ import { DoctolibProvider } from "./providers/doctolib.ts";
 import { sendNotifications, type SlotEvent } from "./notify.ts";
 
 type CheckOutcome =
-	| { ok: true; slots: { startDate: string; endDate?: string }[]; total?: number; reason?: string; message?: string }
+	| {
+			ok: true;
+			slots: { startDate: string; endDate?: string }[];
+			total?: number;
+			reason?: string;
+			message?: string;
+			nextSlot?: string;
+		}
 	| { ok: false; error: string };
 
 async function checkProvider(config: DoctolibProviderConfig, signal?: AbortSignal): Promise<CheckOutcome> {
@@ -17,6 +24,7 @@ async function checkProvider(config: DoctolibProviderConfig, signal?: AbortSigna
 			total: result.total,
 			reason: result.reason,
 			message: result.message,
+			nextSlot: result.nextSlot,
 		};
 	}
 	return { ok: false, error: result.error ?? "unknown error" };
@@ -37,6 +45,7 @@ export async function checkOnce(config: Config, signal?: AbortSignal): Promise<v
 			total: outcome.ok ? outcome.total : undefined,
 			reason: outcome.ok ? outcome.reason : undefined,
 			message: outcome.ok ? outcome.message : undefined,
+			nextSlot: outcome.ok ? outcome.nextSlot : undefined,
 			error: outcome.ok ? undefined : outcome.error,
 		});
 	}

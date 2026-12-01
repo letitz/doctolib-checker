@@ -10,6 +10,7 @@ export interface SlotEvent {
 	message?: string;
 	error?: string;
 	total?: number;
+	nextSlot?: string;
 }
 
 function formatEvent(event: SlotEvent): string {
@@ -23,7 +24,8 @@ function formatEvent(event: SlotEvent): string {
 
 	if (event.slots.length === 0) {
 		const hint = event.message ?? (event.reason === "no_availabilities" ? "No availability" : "");
-		lines.push(`  No slots${hint ? ` (${hint})` : ""}`);
+		const next = event.nextSlot ? ` | next slot ${new Date(event.nextSlot).toLocaleString()}` : "";
+		lines.push(`  No slots${hint ? ` (${hint})` : ""}${next}`);
 		return lines.join("\n");
 	}
 

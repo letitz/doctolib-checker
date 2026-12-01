@@ -2,11 +2,13 @@
   "providers": [
     {
       "type": "doctolib",
-      "name": "Philippe Chambraud - Médecin généraliste Paris",
+      "name": "Philippe Chambraud - Médecin généraliste Paris (Téléconsultation)",
       "practiceId": "practice-51554",
-      "motiveId": 2657,
+      "motiveId": 1607611,
+      "agendaId": 134188,
+      "telehealth": true,
       "profileSlug": "medecin-generaliste/paris/philippe-chambraud",
-      "lookaheadDays": 7
+      "lookaheadDays": 14
     }
   ],
   "notifiers": [
