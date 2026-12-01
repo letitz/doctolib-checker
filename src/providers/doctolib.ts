@@ -112,25 +112,10 @@ export class DoctolibProvider {
 			});
 
 			if (!response.ok) {
-				// Capture headers + a short body preview to diagnose bot-protection / challenges.
-				const notable = ["server", "cf-ray", "cf-mitigated", "set-cookie"].filter(
-					(h) => response.headers.has(h),
-				);
-				const headersHint = notable.map((h) => `${h}=${response.headers.get(h)}`).join(" ");
-				let bodyInfo = "";
-				try {
-					const text = (await response.text()).slice(0, 3000);
-					const markers = ["turnstile", "cf_chl", "_cf_chl", "challenge", "cf-mitigated", "clearance"]
-						.filter((m) => text.toLowerCase().includes(m))
-						.join(",");
-					bodyInfo = `b64=${Buffer.from(text.slice(0, 2000)).toString("base64")} markers={${markers}}`;
-				} catch {
-					bodyInfo = "(body unreadable)";
-				}
 				return {
 					ok: false,
 					slots: [],
-					error: `Doctolib returned ${response.status} ${response.statusText} | ${headersHint} | ${bodyInfo}`,
+					error: `Doctolib returned ${response.status} ${response.statusText}`,
 				};
 			}
 
